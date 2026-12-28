@@ -2010,6 +2010,15 @@ static const char *thin_vfs_get_path(struct retro_vfs_file_handle *stream) {
 /// so a core that opens files through the VFS does not need the whole archive
 /// unpacked first. The returned string is only valid while the autoreleased
 /// result is retained by the caller.
+/// A core-supplied C string as an NSString, or `fallback` when the pointer is NULL
+/// or the bytes are not UTF-8. `+stringWithUTF8String:` returns nil for bad bytes, and
+/// nil in a dictionary literal throws: ParaLLEl N64 declares four controller types per
+/// port but defines three, so the fourth description is whatever follows the array.
+static NSString *thin_string_or(const char *cString, NSString *fallback) {
+    NSString *string = cString ? [NSString stringWithUTF8String:cString] : nil;
+    return string ?: fallback;
+}
+
 static NSString *thin_vfs_materialize_archive_path(const char *path) {
     if (!path || !strchr(path, '#')) return nil;
     NSString *root = [NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject
@@ -7180,7 +7189,7 @@ static const double kThinPaceLogWindow = 10.0;
                     @"device": @(desc->device),
                     @"index": @(desc->index),
                     @"id": @(desc->id),
-                    @"desc": [NSString stringWithUTF8String:desc->description]
+                    @"desc": thin_string_or(desc->description, @"")
                 }];
             }
             _inputDescriptors = [descriptors copy];
@@ -7195,9 +7204,8 @@ static const double kThinPaceLogWindow = 10.0;
             for (unsigned p = 0; info[p].types && p < THIN_MAX_PLAYERS; p++) {
                 NSMutableArray *portTypes = [NSMutableArray array];
                 for (unsigned t = 0; t < info[p].num_types; t++) {
-                    NSString *desc = info[p].types[t].desc
-                        ? [NSString stringWithUTF8String:info[p].types[t].desc]
-                        : [NSString stringWithFormat:@"Device %u", info[p].types[t].id];
+                    NSString *desc = thin_string_or(info[p].types[t].desc,
+                                                    [NSString stringWithFormat:@"Device %u", info[p].types[t].id]);
                     [portTypes addObject:@{
                         @"id": @(info[p].types[t].id),
                         @"desc": desc
@@ -7218,15 +7226,15 @@ static const double kThinPaceLogWindow = 10.0;
                 for (unsigned r = 0; r < info[i].num_roms; r++) {
                     const struct retro_subsystem_rom_info *rom = &info[i].roms[r];
                     [roms addObject:@{
-                        @"desc": rom->desc ? [NSString stringWithUTF8String:rom->desc] : @"",
-                        @"valid_extensions": rom->valid_extensions ? [NSString stringWithUTF8String:rom->valid_extensions] : @"",
+                        @"desc": thin_string_or(rom->desc, @""),
+                        @"valid_extensions": thin_string_or(rom->valid_extensions, @""),
                         @"need_fullpath": @(rom->need_fullpath),
                         @"block_extract": @(rom->block_extract),
                         @"required": @(rom->required)
                     }];
                 }
-                NSString *desc = info[i].desc ? [NSString stringWithUTF8String:info[i].desc] : @"";
-                NSString *ident = info[i].ident ? [NSString stringWithUTF8String:info[i].ident] : @"";
+                NSString *desc = thin_string_or(info[i].desc, @"");
+                NSString *ident = thin_string_or(info[i].ident, @"");
                 [subsystems addObject:@{
                     @"desc": desc,
                     @"ident": ident,
